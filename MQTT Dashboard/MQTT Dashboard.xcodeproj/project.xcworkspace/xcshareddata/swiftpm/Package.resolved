@@ -1,0 +1,42 @@
+{
+  "originHash" : "a7a252b08c350bb1e7bce6c3a3ac9f1177f91cbbcb7d60bb18dc3efd1ca9a81f",
+  "pins" : [
+    {
+      "identity" : "adaptivecards",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/microsoft/AdaptiveCards",
+      "state" : {
+        "revision" : "e48cfdfa9858503b0c5d34de2a02639cf8bbdcaa",
+        "version" : "2022.12.0"
+      }
+    },
+    {
+      "identity" : "cocoamqtt",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/emqx/CocoaMQTT",
+      "state" : {
+        "revision" : "aff43422925cc30b9af319f4c4dce4f52859baf4",
+        "version" : "2.1.8"
+      }
+    },
+    {
+      "identity" : "mqttcocoaasyncsocket",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/leeway1208/MqttCocoaAsyncSocket",
+      "state" : {
+        "revision" : "ce3e18607fd01079495f86ff6195d8a3ca469f73",
+        "version" : "1.0.8"
+      }
+    },
+    {
+      "identity" : "starscream",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/daltoniam/Starscream.git",
+      "state" : {
+        "revision" : "df8d82047f6654d8e4b655d1b1525c64e1059d21",
+        "version" : "4.0.4"
+      }
+    }
+  ],
+  "version" : 3
+}
