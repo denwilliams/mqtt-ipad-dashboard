@@ -16,6 +16,7 @@ class MQTTManager: ObservableObject {
     @Published var connectionStatus = "Initializing..."
     @Published var adaptiveCardPayload: String?
     @Published var adaptiveCards: [String] = [] // Array of card payloads for grid display
+    @Published var cardColumns: [[String]] = [] // Independent columns of cards
     @Published var cardData: [String: Any]?
     @Published var currentBrightness: Int = 100 // Track current brightness (0-100)
 
@@ -57,6 +58,12 @@ class MQTTManager: ObservableObject {
     func disconnect() {
         mqttClient?.disconnect()
     }
+
+    func publish(topic: String, message: String) {
+        let mqttMessage = CocoaMQTT5Message(topic: topic, string: message)
+        mqttClient?.publish(mqttMessage, properties: MqttPublishProperties())
+        print("📤 Published to \(topic): \(message)")
+    }
 }
 
 // MARK: - CocoaMQTT5Delegate
@@ -69,8 +76,14 @@ extension MQTTManager: CocoaMQTT5Delegate {
                 self.currentMessage = "Waiting for messages..."
             }
 
-            // Subscribe to dashboard/# wildcard
-            mqtt5.subscribe("dashboard/#", qos: .qos1)
+            // Subscribe to each topic individually (not dashboard/# which would echo
+            // back our own dashboard/action publishes). retainHandling must be
+            // .sendOnSubscribe — CocoaMQTT5 defaults to .none which skips retained messages.
+            for topic in ["dashboard/content", "dashboard/data", "dashboard/brightness"] {
+                let sub = MqttSubscription(topic: topic, qos: .qos1)
+                sub.retainHandling = .sendOnSubscribe
+                mqtt5.subscribe([sub])
+            }
         } else {
             DispatchQueue.main.async {
                 self.connectionStatus = "Connection rejected: \(ack)"
@@ -159,7 +172,28 @@ extension MQTTManager: CocoaMQTT5Delegate {
             return
         }
 
-        // Check for "cards" field first (array of Adaptive Cards)
+        // Check for "columns" field first (independent columns of cards)
+        if let columnsArray = json["columns"] as? [[[String: Any]]] {
+            let columns = columnsArray.map { column in
+                column.compactMap { card -> String? in
+                    guard let cardData = try? JSONSerialization.data(withJSONObject: card, options: []),
+                          let cardString = String(data: cardData, encoding: .utf8) else {
+                        return nil
+                    }
+                    return cardString
+                }
+            }
+
+            DispatchQueue.main.async {
+                self.cardColumns = columns
+                self.adaptiveCards = []
+                self.adaptiveCardPayload = nil
+                self.currentMessage = ""
+            }
+            return
+        }
+
+        // Check for "cards" field (array of Adaptive Cards for grid)
         if let cardsArray = json["cards"] as? [[String: Any]] {
             let cardStrings = cardsArray.compactMap { card -> String? in
                 guard let cardData = try? JSONSerialization.data(withJSONObject: card, options: []),
@@ -171,21 +205,22 @@ extension MQTTManager: CocoaMQTT5Delegate {
 
             DispatchQueue.main.async {
                 self.adaptiveCards = cardStrings
-                self.adaptiveCardPayload = nil // Clear single card
-                self.currentMessage = "" // Clear message when showing cards
+                self.cardColumns = []
+                self.adaptiveCardPayload = nil
+                self.currentMessage = ""
             }
             return
         }
 
         // Check for "card" field (single Adaptive Card)
         if let card = json["card"] {
-            // Convert card back to JSON string for rendering
             if let cardData = try? JSONSerialization.data(withJSONObject: card, options: []),
                let cardString = String(data: cardData, encoding: .utf8) {
                 DispatchQueue.main.async {
                     self.adaptiveCardPayload = cardString
-                    self.adaptiveCards = [] // Clear cards array
-                    self.currentMessage = "" // Clear message when showing card
+                    self.adaptiveCards = []
+                    self.cardColumns = []
+                    self.currentMessage = ""
                 }
                 return
             }
@@ -195,12 +230,13 @@ extension MQTTManager: CocoaMQTT5Delegate {
         if let message = json["message"] as? String {
             DispatchQueue.main.async {
                 self.currentMessage = message
-                self.adaptiveCardPayload = nil // Clear card when showing message
-                self.adaptiveCards = [] // Clear cards array
-                self.cardData = nil // Clear data when showing message
+                self.adaptiveCardPayload = nil
+                self.adaptiveCards = []
+                self.cardColumns = []
+                self.cardData = nil
             }
         } else {
-            print("⚠️ No 'cards', 'card', or 'message' field found in payload")
+            print("⚠️ No 'columns', 'cards', 'card', or 'message' field found in payload")
         }
     }
 

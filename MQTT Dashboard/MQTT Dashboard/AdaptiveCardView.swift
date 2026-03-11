@@ -11,6 +11,11 @@ import AdaptiveCards
 struct AdaptiveCardView: UIViewRepresentable {
     let cardPayload: String
     let data: [String: Any]?
+    var onAction: (([String: Any]) -> Void)?
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onAction: onAction)
+    }
 
     func makeUIView(context: Context) -> AdaptiveCardContainerView {
         let containerView = AdaptiveCardContainerView()
@@ -19,6 +24,8 @@ struct AdaptiveCardView: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: AdaptiveCardContainerView, context: Context) {
+        context.coordinator.onAction = onAction
+
         // Clear existing subviews
         uiView.subviews.forEach { $0.removeFromSuperview() }
 
@@ -35,12 +42,20 @@ struct AdaptiveCardView: UIViewRepresentable {
 
         if let parseResult = cardParseResult, parseResult.isValid, let card = parseResult.card {
             let hostConfig = ACOHostConfig()
+
+            // Register SF Symbol resolver for sfsymbol:// URLs in Image elements
+            if let resolvers = ACOResourceResolvers() {
+                resolvers.setResourceResolver(SFSymbolResourceResolver(), scheme: "sfsymbol")
+                hostConfig?.resolvers = resolvers
+            }
+
             // Use a reasonable width constraint, or available width if known
             let widthConstraint = uiView.bounds.width > 0 ? Float(uiView.bounds.width) : 400
             let renderResult = ACRRenderer.render(card, config: hostConfig, widthConstraint: widthConstraint)
 
             if let renderResult = renderResult, let cardView = renderResult.view {
                 cardView.translatesAutoresizingMaskIntoConstraints = false
+                cardView.acrActionDelegate = context.coordinator
                 uiView.addSubview(cardView)
 
                 NSLayoutConstraint.activate([
@@ -100,6 +115,27 @@ struct AdaptiveCardView: UIViewRepresentable {
         }
 
         return result
+    }
+
+    // MARK: - Coordinator for handling card actions
+
+    class Coordinator: NSObject, ACRActionDelegate {
+        var onAction: (([String: Any]) -> Void)?
+
+        init(onAction: (([String: Any]) -> Void)?) {
+            self.onAction = onAction
+        }
+
+        func didFetchUserResponses(_ card: ACOAdaptiveCard, action: ACOBaseActionElement) {
+            print("🔘 Action: \(action.title() ?? "unknown")")
+
+            if let dataJson = action.data(),
+               let jsonData = dataJson.data(using: .utf8),
+               let dict = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any] {
+                print("📦 Action data: \(dict)")
+                onAction?(dict)
+            }
+        }
     }
 }
 

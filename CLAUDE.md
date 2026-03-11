@@ -20,6 +20,7 @@ Xcode project at `MQTT Dashboard/MQTT Dashboard.xcodeproj`. Targets iOS/iPadOS 1
 - `MQTTSettings.swift` - Persisted settings via UserDefaults (host, port, credentials)
 - `SettingsView.swift` - Config UI (triple-tap to open)
 - `AdaptiveCardView.swift` - UIViewRepresentable wrapper for Adaptive Cards
+- `SFSymbolResourceResolver.swift` - Custom resolver for `sfsymbol://` URLs in card Image elements
 
 ## MQTT Topics
 
@@ -27,6 +28,27 @@ Subscribes to `dashboard/#`:
 - `dashboard/content` - `{"message":"..."}`, `{"card":{...}}`, or `{"cards":[...]}`
 - `dashboard/data` - JSON key-value pairs for card template `${var}` binding
 - `dashboard/brightness` - Integer 0-100 (0 = blank screen for burn-in protection)
+
+## SF Symbol Icons
+
+Cards can embed iOS SF Symbols as inline images using a custom `sfsymbol://` URL scheme in `Image` elements. Handled by `SFSymbolResourceResolver.swift` (implements `ACOIResourceResolver`).
+
+**Syntax:** `{"type": "Image", "url": "sfsymbol://<name>?color=<color>", "width": "20px"}`
+
+- `<name>` — Any SF Symbol name (e.g. `thermometer.medium`, `lightbulb.fill`)
+- `?color=` — Optional tint. Semantic: `good` (green), `warning` (orange), `attention` (red), `accent` (blue). Also accepts hex (`#FF5733`). Default: `.label`.
+
+**Example — icon + text row:**
+```json
+{"type": "ColumnSet", "columns": [
+  {"type": "Column", "width": "auto", "items": [
+    {"type": "Image", "url": "sfsymbol://thermometer.medium?color=orange", "width": "16px"}
+  ]},
+  {"type": "Column", "width": "stretch", "items": [
+    {"type": "TextBlock", "text": "${temperature}"}
+  ]}
+]}
+```
 
 ## Architecture Notes
 
